@@ -1,7 +1,26 @@
-import React, { createContext, useState, useEffect, useContext } from 'react';
+import React, { createContext, useState, useEffect, useContext, useCallback } from 'react';
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
+import { jwtDecode } from 'jwt-decode';
 import api from '../services/api';
+
+const MAX_SESSION_MS = 24 * 60 * 60 * 1000; // 24 hours
+
+const getTokenRemainingMs = (rawToken) => {
+  if (!rawToken) return 0;
+  try {
+    const decoded = jwtDecode(rawToken);
+    const now = Date.now();
+    const expMs = decoded?.exp ? decoded.exp * 1000 : 0;
+    const maxAgeExpiryMs = decoded?.iat ? decoded.iat * 1000 + MAX_SESSION_MS : expMs;
+    const effectiveExpiryMs = expMs ? Math.min(expMs, maxAgeExpiryMs) : maxAgeExpiryMs;
+    return Math.max(0, effectiveExpiryMs - now);
+  } catch {
+    return 0;
+  }
+};
+
+const isTokenValid = (rawToken) => getTokenRemainingMs(rawToken) > 0;
 
 const AuthContext = createContext({});
 
@@ -43,9 +62,13 @@ export const AuthProvider = ({ children }) => {
       try {
         const storedToken = await getTokenStorage();
         if (storedToken) {
-          setToken(storedToken);
-          // Instead of manually setting axios defaults here, the interceptor handles it.
-          await fetchUserProfile();
+          if (!isTokenValid(storedToken)) {
+            await deleteTokenStorage();
+          } else {
+            setToken(storedToken);
+            // Instead of manually setting axios defaults here, the interceptor handles it.
+            await fetchUserProfile();
+          }
         }
       } catch (error) {
         console.error('Failed to restore session:', error);
@@ -84,15 +107,46 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const clearSession = useCallback(async () => {
+    await deleteTokenStorage();
+    setToken(null);
+    setUser(null);
+  }, []);
+
+  useEffect(() => {
+    const interceptor = api.interceptors.response.use(
+      (response) => response,
+      async (error) => {
+        const url = error.config?.url || '';
+        if (error.response?.status === 401 && !url.includes('/auth/login')) {
+          await clearSession();
+        }
+        return Promise.reject(error);
+      }
+    );
+    return () => api.interceptors.response.eject(interceptor);
+  }, [clearSession]);
+
+  useEffect(() => {
+    if (!token) return;
+    const remainingMs = getTokenRemainingMs(token);
+    if (remainingMs <= 0) {
+      clearSession();
+      return;
+    }
+    const timer = setTimeout(() => {
+      clearSession();
+    }, remainingMs);
+    return () => clearTimeout(timer);
+  }, [token, clearSession]);
+
   const logout = async () => {
     try {
-      // Optional: Call backend to invalidate token if your backend requires it
+      await api.post('/auth/logout');
     } catch (err) {
       console.error('Error during backend logout', err);
     } finally {
-      await deleteTokenStorage();
-      setToken(null);
-      setUser(null);
+      await clearSession();
     }
   };
 

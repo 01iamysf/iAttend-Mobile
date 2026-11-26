@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, Modal, Animated, Dimensions, Pressable } from 'react-native';
+import { View, Text, TouchableOpacity, Modal, Animated, Dimensions, Pressable, ScrollView } from 'react-native';
 import { useRouter, usePathname } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';
 import { LayoutDashboard, Calendar, History, Shield, Flame, BookOpen, X } from 'lucide-react-native';
@@ -83,7 +83,7 @@ export default function StudentSidebar({ isOpen, onClose }) {
           </View>
 
           {/* Navigation Links */}
-          <View className="flex-1 p-4 pt-6 space-y-2">
+          <ScrollView className="flex-1 p-4 pt-6" showsVerticalScrollIndicator={false}>
             <Text className="text-indigo-300/60 text-[10px] font-black tracking-widest uppercase mb-2 ml-4">Main Menu</Text>
             {navItems.map((item, index) => {
               const cleanPath = item.path.replace(/\(\w+\)\/?/g, '');
@@ -101,7 +101,7 @@ export default function StudentSidebar({ isOpen, onClose }) {
                 </TouchableOpacity>
               );
             })}
-          </View>
+          </ScrollView>
 
           {/* Footer */}
           <View className="p-6 border-t border-white/10 pb-12">

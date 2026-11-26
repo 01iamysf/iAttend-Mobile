@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { View, Text, TouchableOpacity, Modal, Animated, Dimensions, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, Modal, Animated, Dimensions, StyleSheet, ScrollView } from 'react-native';
 import { useRouter, usePathname } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';
 import { X, Moon, Sun, LogOut, LayoutDashboard, Building2, BookOpen, Users, ClipboardList, ShieldAlert, Activity } from 'lucide-react-native';
@@ -111,7 +111,7 @@ export default function AdminSidebar({ isOpen, onClose }) {
             </View>
 
             {/* Navigation Links */}
-            <View className="flex-1 px-4 py-6">
+            <ScrollView className="flex-1 px-4 py-4" showsVerticalScrollIndicator={false}>
               {navItems.map((item, index) => {
                 const routeWithoutGroup = item.route.replace('/(admin)', '');
                 const targetPath = routeWithoutGroup === '' ? '/' : routeWithoutGroup;
@@ -133,7 +133,7 @@ export default function AdminSidebar({ isOpen, onClose }) {
                   </TouchableOpacity>
                 );
               })}
-            </View>
+            </ScrollView>
 
             {/* Footer / Logout */}
             <View className="p-6 border-t border-gray-50 dark:border-slate-800">
